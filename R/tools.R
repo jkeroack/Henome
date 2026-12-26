@@ -12,7 +12,9 @@ for (j in 1:5) get_file(paste0("ft_", SP5$k[j], ".gz"), paste0(SP5$base[j], "_fe
 get_file("ft_layer.gz", paste0(layer, "_feature_table.txt.gz"))
 place <- function(file) { x <- fread(cmd = sprintf("gzip -dc %s | awk -F'\\t' -v OFS='\\t' '$1==\"gene\" && $2==\"protein_coding\" && $4 !~ /ALT_|PATCHES/{print $16,$15,($6==\"\"?$7:$6),$8,$9,$10}'", f(file)),
     header = FALSE, col.names = c("id", "sym", "chr", "start", "end", "str"), sep = "\t", quote = "", na.strings = NULL)
-  x <- unique(x, by = "id")[order(chr, start)]; x[, r := seq_len(.N), by = chr][] }
+  # position from the annotation, symbol from NCBI's current record; genes that NCBI has withdrawn since are left out
+  x <- unique(x, by = "id"); x[, sym := NOW$sym[match(id, NOW$id)]]; if (anyNA(x$sym)) message(file, ": ", sum(is.na(x$sym)), " withdrawn genes left out")
+  x <- x[!is.na(sym)][order(chr, start)]; x[, r := seq_len(.N), by = chr][] }
 link <- rbind(g[!is.na(cid) & !is.na(hid), .(id = cid, hid)], bd[tax != CHICKEN & !is.na(hid), .(id, hid)])
 P <- setNames(lapply(SP5$k, function(k) { x <- place(paste0("ft_", k, ".gz")); if (k == "human") x[, hid := id] else x[, hid := link$hid[match(id, link$id)]]; x[] }), SP5$k)
 

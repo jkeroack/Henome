@@ -17,6 +17,7 @@ ncbi <- "https://ftp.ncbi.nlm.nih.gov"
 zf   <- paste0(ncbi, "/genomes/refseq/vertebrate_other/Taeniopygia_guttata/annotation_releases")
 src <- c(
   hsa.gz    = paste0(ncbi, "/gene/DATA/GENE_INFO/Mammalia/Homo_sapiens.gene_info.gz"),
+  mus.gz    = paste0(ncbi, "/gene/DATA/GENE_INFO/Mammalia/Mus_musculus.gene_info.gz"),
   nmv.gz    = paste0(ncbi, "/gene/DATA/GENE_INFO/Non-mammalian_vertebrates/All_Non-mammalian_vertebrates.gene_info.gz"),
   orth.gz   = paste0(ncbi, "/gene/DATA/gene_orthologs.gz"),
   tax.tgz   = paste0(ncbi, "/pub/taxonomy/taxdump.tar.gz"),
@@ -70,6 +71,12 @@ gi <- function(file, keep = NULL) fread(cmd = if (is.null(keep))
 hs <- gi("hsa.gz")[tax == HUMAN]
 bd <- gi("nmv.gz", f("aves.txt"))
 hs[syn == "-", syn := ""]; bd[syn == "-", syn := ""]
+# THE symbol table. Every symbol on every page comes from NCBI's current gene records, by gene ID. Genome annotation files also carry symbols,
+# but those are frozen when the annotation is released, so they are never shown. R/audit.js checks this at the end and stops the build if one slips through.
+NOW <- fread(cmd = sprintf("(gzip -dc %s; gzip -dc %s; gzip -dc %s) | awk -F'\\t' -v OFS='\\t' '$1==9606||$1==10090||$1==9031||$1==59729||$1==9103||$1==8839||$1==8496||$1==8364||$1==7955{print $2,$3,$1}'", f("hsa.gz"), f("mus.gz"), f("nmv.gz")),
+             header = FALSE, sep = "\t", quote = "", na.strings = NULL, col.names = c("id", "sym", "tax"))
+stopifnot("gene records are missing for a species" = all(NOW[, .N, by = tax]$N > 10000), uniqueN(NOW$tax) == 9L)
+fwrite(NOW, f("now.tsv"), sep = "\t", quote = FALSE)
 is_loc <- function(s) grepl("^LOC[0-9]+$", s)
 is_ph  <- function(s) grepl("^(C([0-9]+|X|Y)orf[0-9]+|KIAA[0-9]+|FAM[0-9]+[A-Z]*[0-9]*)$", s, ignore.case = TRUE)
 is_bph <- function(s) is_ph(s) | grepl("^C[0-9A-Z]+H[0-9XY]+orf[0-9]+", s, ignore.case = TRUE)   # bird style, e.g. C8H1orf26
@@ -103,6 +110,12 @@ cg <- cg[!is.na(id) & grepl("^\\d{4}-\\d\\d-\\d\\d$", cgdate)]
 sp <- bd[, .(pc = .N, loc = sum(is_loc(sym)), able = sum(is_loc(sym) & !is.na(hid))), by = tax][pc >= MIN_PC & tax != CHICKEN]
 sp[, ord := vapply(tax, order_of, 1L)]
 sp[, `:=`(name = unname(sci[as.character(tax)]), common = unname(com[as.character(tax)]), order = unname(sci[as.character(ord)]))]
+# no main common name at NCBI: use its second one, then the species' name for a subspecies, then the standard English name in bird_names.csv
+alt <- fread(cmd = sprintf("awk -F'\\t[|]\\t' '$4 ~ /^common name/ {print $1\"\\t\"$2}' %s", f("names.dmp")), header = FALSE, sep = "\t", quote = "", col.names = c("tax", "n"))
+sp[is.na(common), common := alt$n[match(tax, alt$tax)]]
+sp[is.na(common) & lengths(strsplit(name, " ")) == 3L, common := unname(com[names(sci)[match(sub(" [^ ]+$", "", name), sci)]])]
+own <- fread("R/bird_names.csv"); sp[is.na(common), common := own$common[match(name, own$name)]]
+if (anyNA(sp$common)) message("birds with no common name, add them to R/bird_names.csv: ", paste(sp[is.na(common), name], collapse = ", "))
 sp[is.na(common), common := ""]; sp[is.na(order), order := "Unplaced"]
 sp[, k := fcase(order == "Galliformes", 0L, order == "Anseriformes", 1L, default = 2L)]
 sp[, os := .N, by = order]
@@ -172,7 +185,7 @@ ft <- function(file) {
 zo <- ft("zf_old.gz"); zn <- ft("zf_new.gz")
 now <- bd[tax == FINCH, .(id, cur = sym, name, hid)]
 zadd <- merge(zn[!id %in% zo$id], now, by = "id", all.x = TRUE)
-zadd[, cur := fifelse(is.na(cur), sym, cur)]
+zadd <- zadd[!is.na(cur)]                                             # NCBI has withdrawn these since the annotation
 zdrop <- zo[!id %in% zn$id]
 zadd[, renum := !is_loc(cur) & toupper(cur) %in% toupper(zdrop$sym)]   # same symbol under a retired ID: not really new
 gk <- g[!is.na(hid), .(hid, hsym, csym, cid, st)]
@@ -324,7 +337,7 @@ cat("domains known for", sum(!is.na(g$dc)), "chicken and", sum(!is.na(g$dh)), "h
 hdr <- function(n, k) { p <- f(paste0(n, ".hdr")); if (!file.exists(p)) return(NA_character_); v <- grep(paste0("^", k, ":"), readLines(p, warn = FALSE), ignore.case = TRUE, value = TRUE); if (length(v)) trimws(sub("^[^:]*:", "", tail(v, 1))) else NA_character_ }
 moddate <- function(n) { v <- hdr(n, "last-modified"); if (is.na(v)) NA_character_ else format(as.Date(sub("^[A-Za-z]+, ", "", v), "%d %b %Y")) }
 obover <- function(n) { v <- grep("^data-version:", readLines(f(n), n = 60, warn = FALSE), value = TRUE); if (length(v)) sub("^data-version: *", "", v[1]) else NA_character_ }
-SRC <- list(c("NCBI Gene, human", "hsa.gz"), c("NCBI Gene, other vertebrates", "nmv.gz"), c("NCBI gene orthologs", "orth.gz"), c("NCBI Taxonomy", "tax.tgz"), c("HGNC", "hgnc.txt"), c("HCOP", "hcop.gz"), c("CGNC", "cgnc.txt"), c("GenCC", "gencc.tsv"), c("MONDO", "mondo.obo"), c("Gene Ontology", "go.obo"), c("Gene Ontology human annotations", "goa.gz"), c("GWAS Catalog", "gwas.zip"), c("UniProt (Pfam domains)", "up_chicken.gz"))
+SRC <- list(c("NCBI Gene, human", "hsa.gz"), c("NCBI Gene, mouse", "mus.gz"), c("NCBI Gene, other vertebrates", "nmv.gz"), c("NCBI gene orthologs", "orth.gz"), c("NCBI Taxonomy", "tax.tgz"), c("HGNC", "hgnc.txt"), c("HCOP", "hcop.gz"), c("CGNC", "cgnc.txt"), c("GenCC", "gencc.tsv"), c("MONDO", "mondo.obo"), c("Gene Ontology", "go.obo"), c("Gene Ontology human annotations", "goa.gz"), c("GWAS Catalog", "gwas.zip"), c("UniProt (Pfam domains)", "up_chicken.gz"))
 SOURCES <- lapply(SRC, function(x) { n <- x[2]; v <- if (grepl("obo$", n)) obover(n) else if (n == "up_chicken.gz") { r <- hdr(n, "x-uniprot-release"); if (is.na(r)) r else paste("release", r) } else NA_character_
   list(x[1], if (is.na(v)) "" else v, { d <- moddate(n); if (is.na(d)) "" else d }, if (n == "cgnc.txt") cg_date else if (file.exists(f(n))) format(file.mtime(f(n)), "%Y-%m-%d", tz = "UTC") else "") })
 ASM <- lapply(seq_len(nrow(SP5)), function(j) list(SP5$name[j], SP5$asm[j]))
@@ -345,3 +358,4 @@ wj(list(built = today, summary = as.list(sm), species = sp[, .(tax, name, common
         sources = SOURCES, assemblies = ASM, cgnc_date = cg_date, snapshots = I(sort(list.files("state/snapshots"), decreasing = TRUE))), "meta.json")
 print(t(sm)); print(g[, .N, by = st]); cat("species", S, "| finch", zf_out$old, zf_out$new, zf_out$added, zf_out$renumbered, zf_out$dropped, "| edits", nrow(edits), "\n")
 if (system("node R/treecheck.js") != 0) stop("tree checks failed")
+if (system(paste("node R/audit.js", shQuote(f("now.tsv")))) != 0) stop("some symbols do not match NCBI")

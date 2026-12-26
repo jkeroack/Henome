@@ -43,6 +43,8 @@ To rebuild at any time: **Actions > Weekly rebuild > Run workflow**. If a run fa
 |---|---|
 | `R/build.R` | Downloads the public files, matches genes, writes the page's data |
 | `R/tools.R` | Gene families, neighborhoods, missing-gene leads, broiler and layer comparison, retired IDs |
+| `R/audit.js` | Runs last. Compares every gene symbol in the site's data with NCBI's current gene records and stops the build if any differ |
+| `R/bird_names.csv` | English names for birds that have none at NCBI |
 | `R/trees.R`, `R/treecheck.js` | Protein files for the tree builder, and the quick tree check on every candidate |
 | `R/claimed.csv` | Families CGNC has published or is working on. Edit this by hand |
 | `docs/index.html`, `docs/app.js` | The website |
