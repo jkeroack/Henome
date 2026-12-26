@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: If you use Henome, please cite it, and cite the original source of any data you use.
+type: software
+title: "Henome: chicken gene names, checked against human and other birds"
+authors:
+  - family-names: Keroack
+    given-names: Jacob
+    email: jacobkeroack@hotmail.com
+    orcid: https://orcid.org/0000-0001-9523-6718
+version: 1.0.0
+date-released: 2026-12-25
+license: MIT
+url: "https://jkeroack.github.io/Henome/"
+repository-code: "https://github.com/jkeroack/Henome"
+keywords:
+  - chicken
+  - gene nomenclature
+  - orthology
+  - birds

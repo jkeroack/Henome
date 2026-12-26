@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Henome</title>
+<meta name="claude:search" content="Henome is a lookup and curation tool for chicken gene symbols. Search a chicken or human gene to see its ortholog and what 182 other birds call it, browse lists of placeholder, outdated and conflicting names, search them by disease name or biology area, build a gene tree in the browser, view gene families as trees, compare gene neighborhoods and species, see what the complete zebra finch genome added, and check pasted symbols, proposed names or retired IDs. Tables and trees download as Excel, PDF or text. Yellow and white page with a hen and DNA logo and with a strip of coloured cells, one per bird. Also: LOC gene finder, gene nomenclature tracker, orthology search.">
+<meta name="author" content="Jacob Keroack">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1712);--ink:light-dark(#1a1510,#f4ede2);--mut:light-dark(#665c50,#b5a998);--line:light-dark(#ddd6cb,#40382e);--yolk:light-dark(#ffc629,#dca21a);--red:#c8102e;--link:light-dark(#b00d28,#ff8a94);--pale:light-dark(#fff4d1,#2b241a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:20px}
+p{margin:.5em 0;max-width:70ch}a{color:var(--link)}.mut{color:var(--mut)}
+button,input,select,textarea{font:inherit;color:inherit}input,select,textarea{font-size:16px;min-height:44px;border:2px solid var(--ink);background:var(--bg);padding:8px 12px;border-radius:4px;max-width:100%}
+button{min-height:44px;border:2px solid var(--ink);background:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:600}button:hover{background:var(--pale)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.brand{display:flex;align-items:center;gap:14px;padding:12px max(5vw,16px) 4px;color:var(--ink);text-decoration:none}.brand img{width:64px;height:64px}.brand b{display:block;font-size:30px;font-weight:800;font-stretch:118%;line-height:1}.dl{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.dl button{padding-inline:10px}.err{color:var(--link);flex-basis:100%}button:disabled{opacity:.6;cursor:progress}
+nav{display:flex;gap:0 20px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:2px solid var(--ink)}nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;padding:9px 0;border-bottom:3px solid transparent}nav a[aria-current]{border-color:var(--red)}@media(min-width:760px){nav{flex-wrap:wrap}}
+</style>
+<a class="brand" href="#gene"><img src="logo.svg" alt="" width="64" height="64"><span><b>Henome</b>Chicken gene names, checked against human and other birds</span></a>
+<nav aria-label="Tools"><a href="#gene">Gene lookup</a><a href="#naming">Naming lists</a><a href="#tree">Build a tree</a><a href="#families">Gene families</a><a href="#neighbors">Neighborhoods</a><a href="#disease">Disease and biology</a><a href="#birds">Compare birds</a><a href="#zebra-finch">Zebra finch</a><a href="#assemblies">Broiler and layer</a><a href="#checker">Check names</a><a href="#changes">Changes</a><a href="#about">About</a></nav>
+<div id="load" class="band"><div class="in"><h2>Loading gene names</h2><p id="lp" class="mut">Starting</p></div></div>
+<main>
+<style>
+#gene{background:var(--yolk);color:#1a1510;--link:#8c0a20;--mut:#4d3f1c;--ink:#1a1510;--pale:#ffe08a}
+#gene input{background:#fff}.find{position:relative;max-width:620px;margin:18px 0 10px}.find input{width:100%;font-size:20px;min-height:54px}
+#sug,#dsug{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:2px solid #1a1510;border-top:0;margin:0;padding:0;list-style:none}#sug button,#dsug button{display:block;width:100%;border:0;border-radius:0;text-align:left;font-weight:400}#sug button.on,#sug button:hover{background:#ffe08a}#dsug{background:var(--bg);border-color:var(--ink);max-height:420px;overflow:auto}#dsug button:hover{background:var(--pale)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px 28px;align-items:center;border-block:3px solid #1a1510;padding:16px 0;margin:18px 0}
+.pair b{display:block;font-size:clamp(24px,4vw,44px);font-weight:800;font-stretch:112%;line-height:1.05;overflow-wrap:anywhere}.pair .ar{font-size:32px;font-weight:800}
+.verdict{font-size:19px;font-weight:600}.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;margin:8px 0 12px}.key span{display:inline-flex;align-items:center;gap:6px}
+.c{width:14px;height:14px;display:inline-block;border:2px solid #1a1510;padding:0;min-height:0;border-radius:0;background:none;vertical-align:top}.c.s{background:#1a1510}.c.L{background:var(--red);border-color:var(--red)}.c.d{background:#fff}.c.p{background:linear-gradient(135deg,#1a1510 50%,#fff 50%)}.c.n{border-color:#1a151055;border-style:dotted}
+.strip{display:flex;flex-wrap:wrap;gap:14px 22px}.ord>div{display:flex;flex-wrap:wrap;gap:3px;max-width:340px}.ord h4{font-size:14px;margin:0 0 5px;font-weight:600}.strip .c{width:18px;height:18px;cursor:pointer}.strip .c.sel{outline:3px solid var(--red);outline-offset:1px}#one{min-height:3em;margin-top:14px}
+@media(max-width:560px){.pair{grid-template-columns:minmax(0,1fr)}.pair .ar{display:none}}
+</style>
+<section id="gene" class="band" hidden><div class="in">
+<h1>What is this chicken gene called in human, and in every other bird?</h1>
+<div class="find"><label for="q" class="mut">Chicken or human symbol, old symbol, LOC number, NCBI or CGNC ID</label><input id="q" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug"><ul id="sug" hidden></ul></div>
+<div class="row" id="eg"></div><div id="res"></div></div></section>
+
+<style>
+.tabs{margin:18px 0 12px}.tools{margin:12px 0}.tools input{flex:1 1 220px;max-width:360px}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;border-bottom:2px solid var(--ink);padding:8px 14px 8px 0;vertical-align:bottom;line-height:1.25}td{border-bottom:1px solid var(--line);padding:9px 14px 9px 0;vertical-align:top;overflow-wrap:anywhere}td.nw{white-space:nowrap;overflow-wrap:normal}
+.lk{border:0;padding:0;min-height:0;font-weight:700;color:var(--link);text-decoration:underline;text-align:left;border-radius:0}.lk:hover{background:none}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section id="naming" class="band" hidden><div class="in"><h2>Chicken genes whose names need work</h2><div class="row tabs" id="ntabs"></div><p id="nnote"></p><div id="ntab"></div></div></section>
+
+<style>.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:28px;align-items:start}.tree{overflow:auto;max-height:640px;border-block:1px solid var(--line)}.tree text{font-size:13px;fill:var(--ink);cursor:pointer}.tree path{fill:none;stroke:var(--ink)}.tree .hot{fill:var(--link);font-weight:700}.fields{display:flex;flex-wrap:wrap;gap:12px 18px;margin:14px 0;align-items:end}.fields label{display:grid;gap:4px}.fields input{width:150px}.note{border-block:2px solid var(--ink);padding:10px 0;margin:14px 0}</style>
+<section id="families" class="band" hidden><div class="in"><h2>Families of unnamed chicken genes</h2>
+<p>Many unnamed genes are extra copies of a family that human has few of or lacks, so they have no single human match to borrow a name from. They are best named together, using a tree, their positions and their protein domains.</p>
+<p class="row"><label for="fsel">Family</label><select id="fsel"></select></p><p id="fsum"></p><div id="fclaim" class="note"></div>
+<div class="two"><div><h3>Tree</h3><p class="mut">Select a gene to mark it in the table. Dots mark branches with support of 0.9 or more.</p><div class="tree" id="ftree"></div><p class="row dl" id="fdl">Download <button data-a="pdf">PDF</button><button data-a="png">PNG</button><button data-a="svg">SVG</button><button data-a="nwk">Newick text</button></p></div>
+<div><h3>Draft a naming scheme</h3><p>Type a root symbol to number the unnamed members. This is a starting point for discussion, not a proposal.</p><div class="fields"><label>Root symbol<input id="froot" autocomplete="off" spellcheck="false" maxlength="12"></label><label>First number<input id="fnum" type="number" min="1" value="1"></label><label>Number by<select id="ford"><option value="pos">position on chromosome</option><option value="tree">order in the tree</option></select></label></div><p id="fchk" aria-live="polite"></p></div></div>
+<h3 style="margin-top:28px">Members</h3><div id="ftab"></div></div></section>
+
+<style>#tpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 26px}#tpick h4{margin:0 0 4px;font-size:16px}#tpick label{display:flex;flex-wrap:wrap;gap:0 7px;align-items:center;min-height:32px;overflow-wrap:anywhere}#tpick input,.chk input{min-height:0;width:20px;height:20px;accent-color:var(--red);flex:none}.foc{background:#ffc629;color:#1a1510;padding:0 5px;font-weight:700}#tsvg{overflow:auto;max-height:760px;margin:10px 0}#tsvg text[data-t]{cursor:pointer}#tv{font-size:19px;max-width:70ch}pre{background:var(--pale);padding:14px;font-size:14px;margin:8px 0}</style>
+<section id="tree" class="band" hidden><div class="in"><h2>Build a gene tree</h2>
+<p>A tree tests whether a chicken gene really belongs with the human gene it would be named after. Start from any gene and the closest relatives are chosen for you from chicken, zebra finch, duck, turkey, alligator, human, mouse, frog and zebrafish. The tree is built in your browser, usually within a minute.</p>
+<p class="row"><label for="tg">Gene</label><span class="pop"><input id="tg" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="tgs"><ul id="tgs" class="sg" hidden></ul></span><button id="tnew">Start</button></p><p class="row" id="teg"></p><p id="tstat" aria-live="polite"></p>
+<div id="tout" hidden><p id="tv" class="note"></p><div id="tsvg"></div><p class="mut">The starting gene is highlighted. Numbers are branch support in percent, shown from 50 up. Treat 90 or more as firm. A red dot marks a gene duplication: the same species appears on both sides of it. Select a gene name to look it up.</p>
+<p class="row dl" id="tdl">Download <button data-a="pdf">PDF</button><button data-a="png">PNG</button><button data-a="svg">SVG</button><button data-a="xlsx">Excel</button><button data-a="nwk">Newick text</button><button data-a="fa">Proteins</button><button data-a="aln">Alignment</button><button data-a="copy">Copy Newick</button></p></div>
+<h3 style="margin-top:28px">Choose what goes in</h3><p id="tn" aria-live="polite"></p><div id="tpick"></div><p class="row" style="margin-top:16px"><button id="tgo" style="background:var(--ink);color:var(--bg)">Build</button></p>
+<p class="row"><label for="tadd">Add a gene</label><select id="tsp" aria-label="Species"><option value="chicken">Chicken</option><option value="human">Human</option><option value="finch">Zebra finch</option><option value="turkey">Turkey</option><option value="duck">Duck</option><option value="alligator">Alligator</option><option value="mouse">Mouse</option><option value="frog">Frog</option><option value="zebrafish">Zebrafish</option></select><input id="tadd" placeholder="Symbol or NCBI ID" autocomplete="off" spellcheck="false"><button id="taddb">Add</button></p>
+<details><summary>Paste your own proteins, such as from another species</summary><p>Another species can settle an unclear tree. Pasted sequences stay in your browser.</p><label for="tfa" class="mut">FASTA</label><textarea id="tfa" rows="5" spellcheck="false" style="width:100%;max-width:620px;display:block;margin:6px 0 10px"></textarea><p class="row"><button id="tfb">Add these</button><span id="tfn" aria-live="polite"></span></p></details>
+<details><summary>How this tree was made, and how to make one for a paper</summary><p id="tmeth"></p><p>This is a full maximum likelihood tree, but with a fast alignment and one fixed model. For a naming proposal or a paper, download the proteins and repeat it with a slower alignment, a model chosen for the data and bootstrap support. For example, with <a href="https://mafft.cbrc.jp/alignment/software/">MAFFT</a> and <a href="https://iqtree.github.io/">IQ-TREE 2</a>:</p><pre><code>mafft --localpair --maxiterate 1000 proteins.fasta > aligned.fasta
+iqtree2 -s aligned.fasta -m MFP -B 1000 -alrt 1000</code></pre><p>Then check that each gene has one correct protein, root the tree with an outside species, and confirm the result with neighboring genes and protein domains.</p></details></div></section>
+
+<style>.pop{position:relative;display:inline-block}.sg{position:absolute;z-index:6;left:0;top:100%;width:min(460px,86vw);max-height:400px;overflow:auto;margin:0;padding:0;list-style:none;background:var(--bg);border:2px solid var(--ink)}.sg button{display:block;width:100%;border:0;border-radius:0;text-align:left;font-weight:400}.sg button.on,.sg button:hover{background:var(--pale)}.nb{display:grid;gap:14px;min-width:980px;margin:18px 0}.nb>div{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center}.nb b{display:block}.nb ol{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:0;padding:0}.nb li button{width:100%;min-height:46px;padding:4px 2px;border:0;border-radius:0;font-size:13px;font-weight:600;color:#1a1510;background:#dedad3;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb li.l button{clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%)}.nb li.me button{background:var(--red);color:#fff}.nb li.cand{outline:3px dashed var(--red);outline-offset:1px}.nb li.gap{display:grid;place-items:center;border:2px dashed var(--red);font-size:13px;text-align:center;line-height:1.1}</style>
+<section id="neighbors" class="band" hidden><div class="in"><h2>Do the neighboring genes match?</h2>
+<p>If the genes on either side are the same in two species, the gene between them is probably the same too. This shows five genes each side, drawn in the same direction.</p>
+<p class="row"><label for="ng">Gene</label><span class="pop"><input id="ng" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="ngs"><ul id="ngs" class="sg" hidden></ul></span><button id="ngo">Show</button></p><div class="row" id="neg"></div>
+<h3 id="nh" style="margin-top:18px"></h3><p id="ntxt" aria-live="polite"></p><p class="row" id="nact"></p><div class="scroll"><div class="nb" id="nbox"></div></div>
+<p class="mut">Red is the chosen gene. Genes with the same color are linked as orthologs at NCBI. Gray genes have no ortholog among the genes shown. A dashed outline marks the place where a gene that is not linked should be. Arrows give the direction of the gene. Select a neighbor to center on it.</p></div></section>
+
+<style>#areas{display:grid;gap:18px;margin:20px 0 34px}#areas h3{margin-bottom:8px}details{margin:10px 0}summary{cursor:pointer;font-weight:600;padding:8px 0}</style>
+<section id="disease" class="band" hidden><div class="in"><h2>Chicken genes that need names, by disease and biology</h2>
+<p>Search for one disease, or pick a whole area. The number on each area is how many of its genes are unnamed in chicken. Both come from what is known about the human gene, so they show where a chicken name would help, not what the gene has been shown to do in chicken.</p>
+<div class="find"><label for="dq"><b>Search for a disease</b></label><input id="dq" type="search" autocomplete="off" spellcheck="false" placeholder="Epilepsy, ADHD, Marfan syndrome"><ul id="dsug" hidden></ul></div>
+<p id="deg" class="row">Try <button class="lk" data-q="schizophrenia">schizophrenia</button> <button class="lk" data-q="epilepsy">epilepsy</button> <button class="lk" data-q="spinal muscular atrophy">spinal muscular atrophy</button> <button class="lk" data-q="congenital heart disease">congenital heart disease</button></p><p>Or pick an area.</p><div id="areas"></div><h3 id="dhead" style="font-size:26px"></h3><p id="dnote"></p><div class="row tabs" id="dstat"></div><p id="dsub">Rows marked "HCOP only" have no NCBI ortholog. HCOP links them to a human gene that may be a relative rather than the true match, so treat those as leads.</p><div id="dtabl"></div></div></section>
+
+<style>.bars{display:grid;grid-template-columns:minmax(110px,220px) minmax(0,1fr);gap:7px 14px;margin:14px 0 26px;font-size:15px;align-items:center}.bars i{display:block;height:20px;background:var(--red)}.bars .on{font-weight:800}.bars div{display:flex;align-items:center;gap:8px}</style>
+<section id="birds" class="band" hidden><div class="in"><h2>Chicken against another bird</h2>
+<p class="row"><label for="spsel">Bird</label><select id="spsel"></select></p><div id="spsum"></div><div class="row tabs" id="btabs"></div><p id="bnote"></p><div id="btab"></div>
+<h3 style="margin-top:40px">Unnamed genes in landfowl</h3><p>Share of protein-coding genes that still carry a LOC number. Chicken is in bold.</p><div class="bars" id="fowl"></div></div></section>
+
+<style>.chr{display:flex;gap:3px;height:230px;min-width:760px;font-size:13px;text-align:center;margin:18px 0}.chr>div{flex:1;display:grid;grid-template-rows:150px 40px 1fr}.chr .u,.chr .w{display:flex;flex-direction:column}.chr .u{justify-content:flex-end}.chr i{display:block;background:var(--yolk)}.chr .w i{background:var(--red)}.chr .n{border-block:1px solid var(--line);font-weight:600;padding-top:8px}.big{display:flex;flex-wrap:wrap;gap:14px 44px;margin:18px 0}.big b{display:block;font-size:clamp(30px,4.6vw,48px);font-weight:800;font-stretch:112%;line-height:1}.big span{max-width:24ch;display:inline-block}</style>
+<section id="zebra-finch" class="band" hidden><div class="in"><h2>What the complete zebra finch genome added</h2>
+<p>NCBI's zebra finch genes now come from the complete bTaeGut7 genome. This compares them with the previous annotation, made from the 2021 assembly, by NCBI gene ID.</p>
+<div class="big" id="zbig"></div><h3>Net change in protein-coding genes, by chromosome</h3><div class="scroll"><div class="chr" id="zchr"></div></div>
+<p class="mut">Genes that had no chromosome in the old assembly now have one, which accounts for some of the gains. Mitochondrial genes are left out.</p>
+<div class="row tabs" id="ztabs"></div><p id="znote"></p><div id="ztab"></div></div></section>
+
+<section id="assemblies" class="band" hidden><div class="in"><h2>Two chicken genomes and two gene sets</h2>
+<p>The reference has a broiler genome (GRCg7b) and a white leghorn layer genome (GRCg7w). NCBI and Ensembl also predict genes separately. A gene that appears in only one place may be a real difference, a gap in the assembly or a prediction error.</p>
+<div class="big" id="abig"></div><h3>Layer genes minus broiler genes, by chromosome</h3><div class="scroll"><div class="chr" id="achr"></div></div><div class="row tabs" id="atabs"></div><p id="anote"></p><div id="atab"></div></div></section>
+
+<section id="checker" class="band" hidden><div class="in"><h2>Check names</h2><div class="row tabs" id="ctabs"></div>
+<div id="cp-name"><p>Test a proposed symbol and name against the published CGNC and human guidelines, and against symbols already in use.</p><div class="fields"><label>Symbol<input id="psym" autocomplete="off" spellcheck="false" value="CHIL2"></label><label>Gene name<input id="pname" autocomplete="off" style="width:min(360px,84vw)" value="chicken interleukin 2, 15kDa"></label><label>For chicken gene (optional)<input id="pgene" autocomplete="off" spellcheck="false" placeholder="LOC number or ID"></label></div><p class="mut">The example breaks several rules on purpose.</p><div id="pout" aria-live="polite"></div></div>
+<div id="cp-old"><p>NCBI merges and removes chicken gene IDs when it updates the genome. Paste old IDs, LOC numbers or symbols to see what became of them.</p><label for="olist" class="mut">Old IDs (example list to start)</label><textarea id="olist" rows="5" style="width:100%;max-width:620px;display:block;margin:6px 0 12px" spellcheck="false"></textarea><p id="osum" aria-live="polite"></p><div id="otab"></div></div>
+<div id="cp-list"><p>Paste symbols from a paper or a results table, one per line or separated by commas. Nothing is dropped: anything not recognised is listed as such.</p>
+<p class="row"><label for="dir">These are</label><select id="dir"><option value="c">chicken symbols</option><option value="h">human symbols</option></select></p>
+<label for="list" class="mut">Symbols (example list to start)</label><textarea id="list" rows="7" style="width:100%;max-width:620px;display:block;margin:6px 0 12px" spellcheck="false">ARNTL
+STAC3
+LOC107053919
+PAIP2B
+WDR61
+FAM46C
+LOC418927
+SMAD7
+NOTAGENE</textarea><p id="csum" aria-live="polite"></p><div id="ctab"></div></div></div></section>
+
+<section id="changes" class="band" hidden><div class="in"><h2>What changed</h2><p id="built"></p><div id="hist"></div><h3 style="margin-top:28px">Symbol changes at NCBI since tracking began</h3><div id="dtab"></div><h3 style="margin-top:36px">Recently edited by CGNC</h3><p id="enote"></p><div id="etab"></div></div></section>
+
+<style>.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px;margin-top:22px}</style>
+<section id="about" class="band" hidden><div class="in"><h2>Why chicken gene names matter</h2>
+<p>About one in five protein-coding chicken genes still has only a number for a name. A gene without a proper name is easy to miss in a search, can get dropped from analyses, and is hard to compare with the same gene in people. This site aims to find those genes, show the evidence for a name, and help curators and researchers fix the gaps.</p>
+<div class="why"><div><h3>Agriculture</h3><p>Chicken is one of the world's main sources of meat and eggs. Clear names help connect studies of growth, egg production, bone strength and disease resistance to the genes behind them.</p></div>
+<div><h3>Disease models and medicine</h3><p>Findings in chicken can inform human health only when the matching human gene is known. Shared names make that link visible, from immunity and cancer to neurology and psychiatry.</p></div>
+<div><h3>Endocrinology</h3><p>The field is often traced to roosters. In 1849 Arnold Berthold <a href="https://doi.org/10.1007/978-3-642-69216-1_14">castrated young cockerels and showed that a transplanted testis restored them</a>, the first clear evidence of what we now call a hormone. Shared names connect that long record to human hormone genes.</p></div>
+<div><h3>Embryology</h3><p>The chick embryo is a classic model because it develops in an egg where it can be watched and manipulated. Consistent names let that work be read alongside mouse and human development.</p></div>
+<div><h3>Evolutionary biology</h3><p>Birds and mammals split more than 300 million years ago. Matching genes across birds and people shows which were kept, lost or duplicated, and which seem missing only because a genome was incomplete.</p></div>
+<div><h3>Other birds</h3><p>Chicken is the reference for naming genes in other birds. A name settled in chicken can carry over to turkey, duck, zebra finch and species of conservation concern.</p></div>
+<div><h3>Reliable data</h3><p>Outdated and conflicting symbols cause genes to be mismatched between studies. Tracking them each week makes the problem measurable.</p></div></div>
+<h2 style="margin-top:36px">Who made this</h2>
+<p>Henome was created and is maintained by <b>Jacob Keroack</b>, an independent researcher. He graduated magna cum laude from the University of Arizona in 2024 with a B.S. in Neuroscience and Cognitive Science.</p>
+<p>For corrections, questions or ideas, write to <a href="mailto:jacobkeroack@hotmail.com">jacobkeroack@hotmail.com</a>. ORCID: <a href="https://orcid.org/0000-0001-9523-6718">0000-0001-9523-6718</a>.</p>
+<h3 style="margin-top:22px">How to cite</h3>
+<p id="cite">Keroack J. Henome: chicken gene names, checked against human and other birds. 2026.</p>
+<p>Please also cite the original source of any data you use. They are listed at the end of this page.</p>
+<h3 style="margin-top:22px">License</h3>
+<p>Henome's own code is free to reuse under the MIT License, as long as the copyright notice stays with it. FastTree keeps its own license, and the gene data remain under the terms of their sources.</p>
+<h2 style="margin-top:36px">About these data</h2>
+<p><b>Henome is an independent project.</b> It is not run or endorsed by the Chicken Gene Nomenclature Consortium (CGNC), which approves chicken gene names. Every name suggested here is a candidate for a curator to judge.</p>
+<h3 style="margin-top:22px">How genes are matched</h3>
+<p>Orthologs come from NCBI's gene_orthologs file, which is built around human genes. A chicken gene with no human counterpart therefore has no group, and its relatives in other birds are not shown. HCOP counts show how many separate orthology resources support a human and chicken pair.</p>
+<p>A bird is listed when NCBI has at least 10,000 protein-coding genes for it. "Missing" can mean a lost gene, a gap in the assembly or a link that NCBI has not made, so check it before drawing a conclusion.</p>
+<p>In the zebra finch comparison, a new gene ID is not always a newly discovered gene. NCBI can retire one ID and give the same locus another. The counts here will not match the 2,710 genes reported in the genome paper, which used its own method.</p>
+<h3 style="margin-top:22px">How neighborhoods, families and missing genes are worked out</h3>
+<p>"Neighbors" counts how many of the five genes on each side that have an ortholog in the other species also sit within 30 genes of the same place there. Human gene order has been reshuffled since the split from birds, so a low human count is not evidence against a match when the bird count is high.</p>
+<p>Families are grouped from NCBI's descriptions, which can be wrong. Trees use the longest protein of each gene, aligned with MAFFT and built with FastTree. They are quick guides. A naming proposal needs a more careful tree, checked domains and hand review. Proteins with a very repetitive sequence are marked, because some may be prediction errors.</p>
+<p>For a gene that seems missing, the site finds its neighbors in another bird or human and looks for the same neighbors in chicken. It also compares the other bird's protein with every chicken protein. A chicken gene is listed as "likely the same" only when the two proteins are each other's best match, at least 40% identical, and it is not already linked to another human gene. That is strong evidence, but a tree is still needed, above all in large families. Many genes once reported missing in birds were later found, often GC-rich ones that sequencing had missed (<a href="https://doi.org/10.1159/000529376">Fourth Report on Chicken Genes and Chromosomes</a>).</p>
+<h3 style="margin-top:22px">Trees</h3>
+<p>"Build a tree" aligns the proteins and runs <a href="https://morgannprice.github.io/fasttree/">FastTree</a>, a maximum likelihood program, inside your browser. The "quick tree" columns use the same tree program with a different aligner, MAFFT, when the data are built. In a test on 471 candidate genes, the browser tree firmly supported the expected match for 192. The quick tree supported the same match with at least 70% support in 178 of those. In the other 14 it was weak or unclear, and it never favored a different human gene. Both can still be wrong together, above all for very similar gene copies or proteins with long gaps.</p>
+<p>FastTree is free software by Morgan Price under the GNU General Public License. The copy here is unmodified, and its source is in this project's <code>third_party</code> folder.</p>
+<h3 style="margin-top:22px">Name checks</h3>
+<p>Rules come from the <a href="https://doi.org/10.1186/1471-2164-10-S2-S5">CGNC report</a>, the <a href="http://birdgenenames.org/guidelines.jsp">CGNC guidelines</a> and the <a href="https://doi.org/10.1038/s41588-020-0669-3">human gene naming guidelines</a>. A flag means "look at this", not "this is wrong". Curators keep some names on purpose, such as those long used in the literature.</p>
+<h3 style="margin-top:22px">How disease and biology areas are defined</h3>
+<p>Disease areas use GenCC gene-disease records rated Definitive, Strong, Moderate or Supportive, grouped by the MONDO disease ontology. Psychiatry and neurology also use GWAS Catalog results at p &lt; 5 × 10⁻⁸, counting a gene only when the variant lies inside it. That is weaker evidence: the variant may act on a different gene. Endocrinology, dermatology, hematology, kidney, cilia disorders and aging combine diseases with matching Gene Ontology processes, such as hormone signaling or blood formation. Aging also uses the <a href="https://genomics.senescence.info/genes/">GenAge</a> list of human genes. Newer areas were added only where chicken is an established model, and each names a paper that shows it. Embryology and farm-relevant areas use Gene Ontology processes only. The farm areas are biological processes, not proven production traits.</p>
+<p>The disease search covers every disease in MONDO that has a gene in GenCC or the GWAS Catalog. Searching for a broad disease includes its narrower forms.</p>
+<h3 style="margin-top:22px">Sources</h3>
+<p><a href="https://ftp.ncbi.nlm.nih.gov/gene/DATA/">NCBI Gene</a>, <a href="https://www.genenames.org/">HGNC</a>, <a href="https://www.genenames.org/tools/hcop/">HCOP</a>, <a href="http://birdgenenames.org/">CGNC</a>, <a href="https://thegencc.org/">GenCC</a>, <a href="https://mondo.monarchinitiative.org/">MONDO</a>, the <a href="https://www.ebi.ac.uk/gwas/">GWAS Catalog</a>, the <a href="https://geneontology.org/">Gene Ontology</a>, and the NCBI RefSeq annotations of zebra finch <a href="https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_048771995.1/">bTaeGut7</a> and bTaeGut1.4. The genome paper is <a href="https://www.cell.com/cell/fulltext/S0092-8674(26)00816-0">The complete genome of a songbird</a> (Cell, 2026).</p></div></section>
+</main>
+<footer class="band" style="border-top:2px solid var(--ink);margin-top:36px"><div class="in"><p style="max-width:none"><b>Created by Jacob Keroack</b>, independent researcher. ORCID <a href="https://orcid.org/0000-0001-9523-6718">0000-0001-9523-6718</a>. <a href="mailto:jacobkeroack@hotmail.com">Email</a>. <a href="#about">About and how to cite</a>.</p></div></footer>
+<script src="treeworker.js"></script><script src="export.js"></script><script src="app.js"></script></body></html>
