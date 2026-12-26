@@ -15,7 +15,7 @@ It is independent of the Chicken Gene Nomenclature Consortium. Suggested names a
 
 Created by Jacob Keroack, independent researcher. ORCID [0000-0001-9523-6718](https://orcid.org/0000-0001-9523-6718), jacobkeroack@hotmail.com
 
-To cite Henome, use the "Cite this repository" button on GitHub (it reads `CITATION.cff`). Linking the repository to [Zenodo](https://zenodo.org/) and making a release gives it a DOI; add that DOI to `CITATION.cff` afterwards.
+To cite Henome, use the "Cite this repository" button on GitHub (it reads `CITATION.cff`) or this DOI, which always leads to the newest version: [10.5281/zenodo.25668930](https://doi.org/10.5281/zenodo.25668930). Each GitHub release gets its own DOI from Zenodo as well; version 1.0.0 is [10.5281/zenodo.25668931](https://doi.org/10.5281/zenodo.25668931).
 
 Henome's own code is under the MIT License (`LICENSE`). FastTree, in `third_party/` and `docs/fasttree.js`, stays under the GNU GPL. The gene data keep the terms of their sources.
 

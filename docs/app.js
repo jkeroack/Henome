@@ -19,7 +19,7 @@ let got = 0; const load = async n => { const r = await fetch(`data/${n}.json`); 
   for (const [c, h, H, s, co, u] of tc.rows) TC.set(`${c}>${h}`, {H, s, co, u});
   G = g.rows.map(r => Object.fromEntries(g.cols.map((c, i) => [c, r[i]])));
   M = m; M.species = m.species.map((s, i) => ({i, tax: s[0], name: s[1], common: s[2], order: s[3], pc: s[4], loc: s[5], able: s[6]})); Z = z;
-  $('cite').textContent = CITE();
+  $('cite').innerHTML = esc(CITE()).replace(DOI, `<a href="${DOI}">${DOI}</a>`);
   A = a.areas; for (const [h, i, e] of a.rows) { if (!AR.has(h)) AR.set(h, new Map()); AR.get(h).set(i, e); }
   for (const [y, i, t] of g.others || []) if (!OTH.has(U(y))) OTH.set(U(y), {i, t, y});
   for (const r of G) if (r.hsym) bySym.set(r.hsym, r);
@@ -35,7 +35,7 @@ let got = 0; const load = async n => { const r = await fetch(`data/${n}.json`); 
 let keys = [];
 
 // ---- one table component: filter, copy, download, show more
-const CITE = () => { const web = /^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname) ? ` ${location.origin}${location.pathname}` : ''; return `Keroack J. Henome: chicken gene names, checked against human and other birds. ${M.built.slice(0, 4)}. Data built ${M.built}.${web}`; };
+const DOI = 'https://doi.org/10.5281/zenodo.25668930', CITE = () => `Keroack J. Henome: chicken gene names, checked against human and other birds. Zenodo. ${M.built.slice(0, 4)}. Data built ${M.built}. ${DOI}`;
 const ABOUT = () => [`From Henome, chicken gene names, by Jacob Keroack (ORCID 0000-0001-9523-6718). Data built ${M.built} from NCBI, HGNC, HCOP and CGNC.`, 'Independent project. Suggested names are candidates, not names approved by CGNC.', `How to cite: ${CITE()}`];
 const cell = (c, r) => c.h ? c.h(r) : esc(c.v(r));
 function table(el, cols, rows, name, o = {}) {

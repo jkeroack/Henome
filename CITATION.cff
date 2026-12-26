@@ -10,6 +10,7 @@ authors:
 version: 1.0.0
 date-released: 2026-12-26
 license: MIT
+doi: 10.5281/zenodo.25668930
 url: "https://jkeroack.github.io/Henome/"
 repository-code: "https://github.com/jkeroack/Henome"
 keywords:
