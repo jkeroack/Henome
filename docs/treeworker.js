@@ -81,9 +81,11 @@ function njTree(R, cols, sp, tick, B = 200) { const t = nj(dist(R, cols)), q0 = 
 
 // closer: chicken genes that sit nearer to the human gene than the tested one does, so a duplication separates the two.
 // What the tree says about one gene. co means the human genes are recent copies of each other.
+// support: the best support of any branch that separates the gene and these human genes from every other human gene. Branches inside
+// that group only order the species, so a shaky one there does not weaken the match.
 // tips: [{sp, sym}], f: index of the gene in question.
 function judge(tree, tips, f) { const path = []; const leaves = n => n.c.length ? n.c.flatMap(leaves) : [n.i]; const w = n => { if (n.i === f) return true; for (const c of n.c) if (w(c)) { path.push(n); return true; } return false; }; w(tree);
-  for (const n of path) { const L = leaves(n), H = L.filter(i => tips[i].sp === 'human'); if (H.length) { let co = false; (function v(m) { const l = leaves(m); if (H.every(h => l.includes(h))) { co ||= H.length > 1 && l.every(i => ['human', 'mouse'].includes(tips[i].sp)); m.c.forEach(v); } })(n); const near = n.c.map(leaves).find(l => !l.includes(f) && l.some(i => H.includes(i))) || []; return {human: H, inside: L, support: n.s, root: n === tree, co, closer: near.filter(i => tips[i].sp === 'chicken')}; } } return null; }
+  for (const n of path) { const L = leaves(n), H = L.filter(i => tips[i].sp === 'human'); if (H.length) { let co = false; (function v(m) { const l = leaves(m); if (H.every(h => l.includes(h))) { co ||= H.length > 1 && l.every(i => ['human', 'mouse'].includes(tips[i].sp)); m.c.forEach(v); } })(n); const near = n.c.map(leaves).find(l => !l.includes(f) && l.some(i => H.includes(i))) || []; let s = n.s; for (const m of path.slice(path.indexOf(n) + 1)) { if (m === tree || leaves(m).filter(i => tips[i].sp === 'human').length !== H.length) break; if (m.s != null && (s == null || m.s > s)) s = m.s; } return {human: H, inside: L, support: s, root: n === tree, co, closer: near.filter(i => tips[i].sp === 'chicken')}; } } return null; }
 // Which proteins to put in the tree: the gene, the human gene it may match, their orthologs in the other birds, and the closest relatives.
 // start: gene id; hid: expected human gene (0 if none); rel: Map id -> relatives; orth: Map human id -> {species: id}; sp: id -> species.
 // Every chicken relative comes with its human partner and the reverse. Without that, a tree can miss the true match and seem to support a wrong one.

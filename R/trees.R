@@ -19,6 +19,9 @@ hof <- rbind(link[, .(id, hid)], P$human[, .(id, hid = id)], XO[, .(id, hid)]); 
 X <- AP5[k %in% c("chicken", "human")]; writeLines(paste0(">", X$id, "\n", X$seq), f("r.fa"))
 if (system(sprintf("diamond makedb --quiet --in %s -d %s && diamond blastp --quiet -k 40 --max-hsps 1 -e 1e-5 -q %s -d %s -o %s --outfmt 6 qseqid sseqid length qlen slen bitscore", f("r.fa"), f("r"), f("r.fa"), f("r"), f("rel.txt"))) != 0) stop("diamond failed")
 rl <- fread(f("rel.txt"), header = FALSE, col.names = c("q", "t", "al", "ql", "sl", "bits"))[q != t & al >= 0.3 * pmin(ql, sl)]
+# A readthrough gene joins two neighbors, such as HOXA10-HOXA9. Its protein is a piece of one of them, so it lands in odd places in a tree
+# and takes the place of the real gene. They are never picked as relatives, though a reader can still add one by hand.
+RT <- hs[grepl("readthrough|read-through", name, ignore.case = TRUE), id]; rl <- rl[!t %in% RT]
 rl[, tk := X$k[match(t, X$id)]]; rl <- rl[order(q, -bits)][bits >= 40]; rl[, r := seq_len(.N), by = .(q, tk)]
 rl <- rl[r <= ifelse(tk == "human", 5L, 6L)]
 # keep relatives together in the same file, so that a tree needs only a few downloads: walk from group to closest group
