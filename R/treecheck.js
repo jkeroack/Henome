@@ -1,4 +1,4 @@
-// Runs a tree for every gene on the "ready to name", "conflicting" and "likely match" lists, with MAFFT and FastTree,
+// Runs a tree for every gene on the "naming candidates", "conflicting" and "likely match" lists, with MAFFT and FastTree,
 // and records which human gene each chicken gene groups with. Run by build.R after the page's data is written: node R/treecheck.js
 const fs = require('fs'), cp = require('child_process'), path = require('path'), os = require('os');
 const {choose, judge, unroot, parseNewick, rootTree} = require('../docs/treeworker.js');

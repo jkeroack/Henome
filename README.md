@@ -7,6 +7,10 @@ Chicken gene names, checked against human and other birds.
 A website that tracks chicken gene symbols against human and other birds, and rebuilds itself every Monday.
 It is independent of the Chicken Gene Nomenclature Consortium. Suggested names are candidates, not approved names.
 
+## Links, snapshots and outages
+
+`#gene/107055197` opens a gene by its NCBI ID (`#tree/` and `#neighbors/` work the same way), so links survive a change of symbol. `state/snapshots/` keeps one dated copy of the main table per month. `state/cgnc.txt.gz` is a copy of CGNC's download, refreshed monthly and used only when their site is down.
+
 ## Author and citation
 
 Created by Jacob Keroack, independent researcher. ORCID [0000-0001-9523-6718](https://orcid.org/0000-0001-9523-6718), jacobkeroack@hotmail.com
@@ -60,7 +64,7 @@ To rebuild at any time: **Actions > Weekly rebuild > Run workflow**. If a run fa
 
 ## How each list is defined
 
-- **Ready to name**: chicken gene is a LOC number; its NCBI human ortholog has a non-placeholder symbol.
+- **Naming candidate** (`ready` in the data): chicken gene is a LOC number; its NCBI human ortholog has a non-placeholder symbol. The page grades each one from its tree, HCOP, neighbors, protein domains, CGNC status and symbol availability; the rules are in `ev()` in `docs/app.js` and on the About page.
 - **Out of date**: chicken uses a previous HGNC symbol, or a placeholder where human now has an informative name.
 - **Conflicting**: chicken is named, and differs from its NCBI human ortholog for any other reason.
 - **Not linked**: same symbol in both species, but no NCBI ortholog link.

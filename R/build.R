@@ -33,9 +33,18 @@ src <- c(
 f <- function(x) file.path(cache, x)
 get_file <- function(n, url) if (fresh || !file.exists(f(n))) {
   message("download ", n)
-  if (system2("curl", c("-sSfL", "--retry", "8", "--retry-delay", "30", "--retry-all-errors", "--connect-timeout", "60", "-o", f(n), shQuote(url))) != 0) stop("download failed: ", url)
+  if (system2("curl", c("-sSfL", "--retry", "8", "--retry-delay", "30", "--retry-all-errors", "--connect-timeout", "60", "-D", f(paste0(n, ".hdr")), "-o", f(n), shQuote(url))) != 0) stop("download failed: ", url)
 }
-for (n in names(src)) get_file(n, src[[n]])
+# CGNC's site is sometimes down. A copy no older than a month is kept in state/, so an outage there cannot stop the build.
+cgz <- "state/cgnc.txt.gz"; cg_ok <- function(p) file.exists(p) && length(readLines(p, warn = FALSE)) > 20000
+cg_live <- FALSE
+for (n in names(src)) if (n != "cgnc.txt") get_file(n, src[[n]]) else {
+  try(get_file(n, src[[n]])); cg_live <- cg_ok(f(n))
+  if (!cg_live) { if (!file.exists(cgz)) stop("CGNC is down and there is no saved copy"); message("CGNC is down: using the saved copy"); writeLines(readLines(gzfile(cgz), warn = FALSE), f(n)) }
+}
+cgd <- "state/cgnc_date.txt"; today0 <- format(Sys.time(), "%Y-%m-%d", tz = "UTC")
+if (cg_live && (!file.exists(cgz) || !file.exists(cgd) || as.Date(today0) - as.Date(readLines(cgd)[1]) > 28)) { k <- gzfile(cgz, "w"); writeLines(readLines(f("cgnc.txt"), warn = FALSE), k); close(k); writeLines(today0, cgd) }
+cg_date <- if (cg_live) today0 else readLines(cgd)[1]
 
 # ---- 2. which taxa are birds -------------------------------------------------------------------
 untar(f("tax.tgz"), files = c("nodes.dmp", "names.dmp"), exdir = cache)
@@ -121,8 +130,10 @@ g <- merge(g, unique(cg, by = "id")[, .(cid = id, cgnc, cgsym, cgst, cgdate)], b
 g[is.na(nb), nb := 0L]
 g <- g[!(is.na(cid) & nb == 0)]                      # human genes that no bird has are left out
 # every chicken symbol in use, non-coding genes included
-all_ck <- fread(cmd = sprintf("gzip -dc %s | awk -F'\\t' '$1==9031{print $3}'", f("nmv.gz")), header = FALSE, sep = "\t", quote = "", na.strings = NULL)
+all_ck <- fread(cmd = sprintf("gzip -dc %s | awk -F'\\t' -v OFS='\\t' '$1==9031{print $3,$2,$10}'", f("nmv.gz")), header = FALSE, sep = "\t", quote = "", na.strings = NULL)
 used <- toupper(all_ck$V1)
+# records that are not protein-coding but hold a symbol, so the pages can say which one is in the way
+others <- all_ck[V3 != "protein-coding" & !is_loc(V1), .(sym = V1, id = V2, type = V3)]
 g[, taken := !is.na(cid) & !is.na(hid) & toupper(csym) != toupper(hsym) & toupper(hsym) %in% used]
 old  <- function(c, h) paste(toupper(c), h) %in% prevkey
 g[, st := fcase(
@@ -297,15 +308,40 @@ fwrite(chg, cf); fwrite(snap, sf)
 edits <- cg[cgdate >= format(as.Date(today) - 120, "%Y-%m-%d") & !is_loc(cgsym)][order(-cgdate, cgsym), .(id, cgsym, cgname, cgst, cgdate)]
 
 # ---- 10. write ----------------------------------------------------------------------------------------
-g[, `:=`(ty = as.integer(taken))]
-wj(list(cols = c("hid","hsym","hname","prev","alias","cid","csym","cname","csyn","chr","cgnc","cgsym","cgst","cgdate","st","taken","nb","hcop","syh","syb","loc","cand","gc","asm","ens","cens","pubs"),
-        rows = g[, .(hid,hsym,hname,prev,alias,cid,csym,cname,csyn,chr,cgnc,cgsym,cgst,cgdate,st,ty,nb,hcop,syh,syb,loc,cand,gc,asm,ens,cens,pubs)]), "genes.json")
+# protein domains (Pfam, from UniProt). Not essential, so a failed download only leaves the column empty.
+pfam <- function(n, q) tryCatch({
+  get_file(n, paste0("https://rest.uniprot.org/uniprotkb/stream?query=", q, "&fields=accession,xref_geneid,xref_pfam_full&format=tsv&compressed=true"))
+  x <- fread(cmd = sprintf("gzip -dc %s", f(n)), sep = "\t", quote = "", header = TRUE, col.names = c("acc", "gene", "pf"))
+  x <- x[gene != "", .(id = as.integer(unlist(strsplit(gene, ";")))), by = .(acc, pf)][!is.na(id)]
+  dm <- x[, .(d = unlist(regmatches(pf, gregexpr("PF[0-9]+; [^;]+", pf)))), by = .(id, acc, pf)]
+  dm[, d := sub("^PF[0-9]+; ", "", d)]
+  merge(unique(x[, .(id)]), dm[, .(d = paste(sort(unique(d)), collapse = "|")), by = id], by = "id", all.x = TRUE)[is.na(d), d := ""][]
+}, error = function(e) { message("no protein domains: ", conditionMessage(e)); data.table(id = integer(), d = character()) })
+dc <- pfam("up_chicken.gz", "organism_id:9031+AND+database:geneid"); dh <- pfam("up_human.gz", "organism_id:9606+AND+reviewed:true+AND+database:geneid")
+g[, `:=`(ty = as.integer(taken), dc = dc$d[match(cid, dc$id)], dh = dh$d[match(hid, dh$id)])]
+cat("domains known for", sum(!is.na(g$dc)), "chicken and", sum(!is.na(g$dh)), "human genes\n")
+# where each source stood when it was read: its own version if it states one, else the date on its server
+hdr <- function(n, k) { p <- f(paste0(n, ".hdr")); if (!file.exists(p)) return(NA_character_); v <- grep(paste0("^", k, ":"), readLines(p, warn = FALSE), ignore.case = TRUE, value = TRUE); if (length(v)) trimws(sub("^[^:]*:", "", tail(v, 1))) else NA_character_ }
+moddate <- function(n) { v <- hdr(n, "last-modified"); if (is.na(v)) NA_character_ else format(as.Date(sub("^[A-Za-z]+, ", "", v), "%d %b %Y")) }
+obover <- function(n) { v <- grep("^data-version:", readLines(f(n), n = 60, warn = FALSE), value = TRUE); if (length(v)) sub("^data-version: *", "", v[1]) else NA_character_ }
+SRC <- list(c("NCBI Gene, human", "hsa.gz"), c("NCBI Gene, other vertebrates", "nmv.gz"), c("NCBI gene orthologs", "orth.gz"), c("NCBI Taxonomy", "tax.tgz"), c("HGNC", "hgnc.txt"), c("HCOP", "hcop.gz"), c("CGNC", "cgnc.txt"), c("GenCC", "gencc.tsv"), c("MONDO", "mondo.obo"), c("Gene Ontology", "go.obo"), c("Gene Ontology human annotations", "goa.gz"), c("GWAS Catalog", "gwas.zip"), c("UniProt (Pfam domains)", "up_chicken.gz"))
+SOURCES <- lapply(SRC, function(x) { n <- x[2]; v <- if (grepl("obo$", n)) obover(n) else if (n == "up_chicken.gz") { r <- hdr(n, "x-uniprot-release"); if (is.na(r)) r else paste("release", r) } else NA_character_
+  list(x[1], if (is.na(v)) "" else v, { d <- moddate(n); if (is.na(d)) "" else d }, if (n == "cgnc.txt") cg_date else if (file.exists(f(n))) format(file.mtime(f(n)), "%Y-%m-%d", tz = "UTC") else "") })
+ASM <- lapply(seq_len(nrow(SP5)), function(j) list(SP5$name[j], SP5$asm[j]))
+# one dated copy of the main table for each month, so a result can be traced back to the data it came from
+dir.create("state/snapshots", showWarnings = FALSE)
+if (!length(list.files("state/snapshots", paste0("^henome-", substr(today, 1, 7))))) { k <- gzfile(sprintf("state/snapshots/henome-%s.csv.gz", today), "w")
+  write.csv(g[!is.na(cid), .(ncbi_gene = cid, chicken_symbol = csym, chicken_name = cname, human_gene = hid, human_symbol = hsym, status = st, cgnc_id = cgnc, cgnc_symbol = cgsym, cgnc_status = cgst, birds_in_group = nb, hcop, neighbors_human = syh, neighbors_bird = syb)], k, row.names = FALSE, na = ""); close(k) }
+unlink(file.path(out, "snapshots"), recursive = TRUE); dir.create(file.path(out, "snapshots")); invisible(file.copy(list.files("state/snapshots", full.names = TRUE), file.path(out, "snapshots")))
+wj(list(cols = c("hid","hsym","hname","prev","alias","cid","csym","cname","csyn","chr","cgnc","cgsym","cgst","cgdate","st","taken","nb","hcop","syh","syb","loc","cand","gc","asm","ens","cens","pubs","dc","dh"),
+        rows = g[, .(hid,hsym,hname,prev,alias,cid,csym,cname,csyn,chr,cgnc,cgsym,cgst,cgdate,st,ty,nb,hcop,syh,syb,loc,cand,gc,asm,ens,cens,pubs,dc,dh)], others = others), "genes.json")
 wj(list(rows = strip[, .(hid, s, x)]), "birds.json")
 wj(zf_out, "finch.json")
 wj(list(areas = lapply(AREAS, function(a) list(k = a$k, grp = a$grp, t = a$t, src = c("GenCC", "GWAS Catalog", "GenAge", "Gene Ontology")[c(!is.null(a$mondo), !is.null(a$gwas), !is.null(a$genage), !is.null(a$go))], why = a$why)), rows = ar[, .(hid, a, e)]), "areas.json")
 wj(list(rows = lapply(seq_len(nrow(dz)), function(j) list(dz$name[j], dz$syn[j], I(dz$g[[j]]), I(dz$w[[j]])))), "diseases.json"); cat("diseases", nrow(dz), "\n")
 print(ar[, .N, by = a][, area := vapply(AREAS, `[[`, "", "t")[a + 1L]][])
 wj(list(built = today, summary = as.list(sm), species = sp[, .(tax, name, common, order, pc, loc, able)],
-        history = lapply(seq_len(nrow(hist)), function(j) as.list(hist[j])), changes = head(chg, 3000), edits = head(edits, 1500), edits_total = nrow(edits)), "meta.json")
+        history = lapply(seq_len(nrow(hist)), function(j) as.list(hist[j])), changes = head(chg, 3000), edits = head(edits, 1500), edits_total = nrow(edits),
+        sources = SOURCES, assemblies = ASM, cgnc_date = cg_date, snapshots = I(sort(list.files("state/snapshots"), decreasing = TRUE))), "meta.json")
 print(t(sm)); print(g[, .N, by = st]); cat("species", S, "| finch", zf_out$old, zf_out$new, zf_out$added, zf_out$renumbered, zf_out$dropped, "| edits", nrow(edits), "\n")
 if (system("node R/treecheck.js") != 0) stop("tree checks failed")
