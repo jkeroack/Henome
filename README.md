@@ -29,6 +29,8 @@ You need a free GitHub account and a web browser. Nothing gets installed on your
 
 If a run shows a red cross, open it, open the failed step and read the last few lines. Often a source site was down, and **Re-run jobs** fixes it.
 
+Editing only the pages in `docs/` republishes in a few minutes with the data from the last build. Changing anything in `R/` or `docs/treeworker.js` rebuilds the data.
+
 To rebuild at any time: **Actions > Weekly rebuild > Run workflow**. If a run fails (for example because a source site is down), the last good version stays online.
 
 ## Files

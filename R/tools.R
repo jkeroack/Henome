@@ -1,7 +1,7 @@
 # Gene order, families, retired IDs and assembly comparison. Sourced by build.R, and uses its tables (g, bd, hs, cg, f, get_file).
 # ---- a. gene positions in five species ---------------------------------------------------------------
 refdir <- function(path) { u <- paste0(ncbi, "/genomes/refseq/", path, "/reference/")
-  x <- paste(system2("curl", c("-sSfL", "--retry", "4", shQuote(u)), stdout = TRUE), collapse = "")
+  x <- paste(system2("curl", c("-sSfL", "--retry", "8", "--retry-delay", "30", "--retry-all-errors", "--connect-timeout", "60", shQuote(u)), stdout = TRUE), collapse = "")
   n <- regmatches(x, regexpr("GCF_[^\"/<]+", x)); if (!length(n)) stop("no reference genome listed at ", u); paste0(u, n, "/", n) }
 SP5 <- data.table(k = c("chicken", "human", "finch", "turkey", "duck"), tax = c(CHICKEN, HUMAN, FINCH, 9103L, 8839L),
   name = c("Chicken", "Human", "Zebra finch", "Turkey", "Duck"),

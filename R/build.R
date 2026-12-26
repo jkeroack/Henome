@@ -33,7 +33,7 @@ src <- c(
 f <- function(x) file.path(cache, x)
 get_file <- function(n, url) if (fresh || !file.exists(f(n))) {
   message("download ", n)
-  if (system2("curl", c("-sSfL", "--retry", "4", "--retry-delay", "20", "-o", f(n), shQuote(url))) != 0) stop("download failed: ", url)
+  if (system2("curl", c("-sSfL", "--retry", "8", "--retry-delay", "30", "--retry-all-errors", "--connect-timeout", "60", "-o", f(n), shQuote(url))) != 0) stop("download failed: ", url)
 }
 for (n in names(src)) get_file(n, src[[n]])
 
